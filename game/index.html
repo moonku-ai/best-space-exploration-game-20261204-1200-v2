@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>VOIDLIGHT: Charting the Ember Veil</title>
+<style>
+  :root {
+    --ember: #f59e0b;
+    --ember-hot: #ff6b35;
+    --ink: #e8e4d8;
+    --dim: #9a94a8;
+    --panel: rgba(8, 12, 30, 0.82);
+    --line: rgba(245, 158, 11, 0.45);
+    --good: #7ddba3;
+    --bad: #ff6b6b;
+    --blue: #7dd3fc;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #070a18; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); }
+  #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .hidden { display: none !important; }
+
+  /* HUD */
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 5; }
+  #hud-top { position: absolute; top: 12px; left: 14px; display: flex; flex-direction: column; gap: 6px; width: 300px; }
+  #hud-bars { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
+  .bar-label { width: 34px; font-size: 11px; letter-spacing: 0.08em; color: var(--dim); }
+  .bar { flex: 1; height: 10px; background: rgba(255,255,255,0.08); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 5px; transition: width 0.2s ease-out; }
+  .bar-num { width: 28px; text-align: right; font-size: 12px; font-variant-numeric: tabular-nums; }
+  #hud-stats { display: flex; flex-wrap: wrap; gap: 4px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: 13px; }
+  #hud-stats span { color: var(--dim); }
+  #hud-stats b { color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  #objectives { position: absolute; top: 168px; left: 14px; width: 300px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+  .obj-title { font-weight: 700; color: var(--ember); margin-bottom: 6px; }
+  .obj { padding: 3px 0; color: var(--ink); }
+  .obj.done { color: var(--good); }
+  .obj span { float: right; color: var(--dim); font-variant-numeric: tabular-nums; }
+
+  #log { position: absolute; left: 14px; bottom: 44px; width: 340px; font-size: 13px; line-height: 1.45; }
+  .log-line { background: var(--panel); border-left: 2px solid var(--line); border-radius: 0 6px 6px 0; padding: 5px 9px; margin-top: 4px; }
+  .log-line.good { border-left-color: var(--good); }
+  .log-line.bad { border-left-color: var(--bad); }
+
+  #hint { position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 12px; color: var(--dim); background: var(--panel); border-radius: 20px; padding: 5px 14px; white-space: nowrap; }
+  #banner { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(255, 107, 53, 0.9); color: #fff; font-weight: 700; font-size: 14px; border-radius: 8px; padding: 8px 16px; letter-spacing: 0.04em; }
+  #toast { position: absolute; bottom: 84px; left: 50%; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 16px; font-size: 14px; white-space: nowrap; }
+
+  #station-panel { position: fixed; right: 14px; bottom: 14px; z-index: 6; background: var(--panel); border: 1px solid var(--blue); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; width: 250px; }
+  .station-title { font-weight: 700; color: var(--blue); font-size: 14px; }
+  #station-panel button { pointer-events: auto; }
+
+  /* Screens */
+  .screen { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; background: rgba(4, 6, 15, 0.72); padding: 20px; }
+  .panel { max-width: 560px; width: 100%; background: #0b1026; border: 1px solid var(--line); border-radius: 16px; padding: 28px 32px; box-shadow: 0 24px 60px rgba(0,0,0,0.5); }
+  .panel h1 { margin: 0; font-size: 44px; letter-spacing: 0.14em; color: var(--ember); font-family: Georgia, "Times New Roman", serif; }
+  .panel h2 { margin: 0 0 10px; font-size: 28px; color: var(--ember); font-family: Georgia, "Times New Roman", serif; }
+  .tagline { margin: 4px 0 14px; font-size: 17px; color: var(--ink); letter-spacing: 0.06em; }
+  .brief { color: var(--dim); line-height: 1.55; font-size: 15px; }
+  .menu-buttons { display: flex; flex-direction: column; gap: 10px; margin-top: 20px; }
+  .menu-buttons button, #station-panel button { font: inherit; font-size: 15px; padding: 11px 16px; border-radius: 9px; border: 1px solid var(--line); background: rgba(245, 158, 11, 0.12); color: var(--ink); cursor: pointer; text-align: left; }
+  .menu-buttons button:hover, #station-panel button:hover { background: rgba(245, 158, 11, 0.22); }
+  .menu-buttons button.primary, #station-panel button.primary { background: var(--ember); color: #1a1206; font-weight: 700; border-color: var(--ember); }
+  .menu-buttons button.primary:hover { background: #ffb62e; }
+  .menu-buttons button:disabled, #station-panel button:disabled { opacity: 0.45; cursor: not-allowed; }
+  .menu-buttons button:focus-visible, #station-panel button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+  #howto { margin-top: 16px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 12px; font-size: 14px; line-height: 1.55; color: var(--dim); }
+  #howto b { color: var(--ink); }
+  .best { margin-top: 18px; font-size: 13px; color: var(--dim); }
+  #end-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 20px; margin: 16px 0 4px; font-size: 15px; }
+  #end-stats b { float: right; }
+  #event-text { line-height: 1.6; color: var(--dim); font-size: 15px; }
+
+  @media (max-width: 720px) {
+    #hud-top, #objectives { width: 210px; }
+    #objectives { top: 150px; }
+    #log { width: 240px; bottom: 60px; }
+    #hint { display: none; }
+    .panel { padding: 20px; }
+    .panel h1 { font-size: 32px; }
+    #station-panel { width: 200px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="VOIDLIGHT: pilot a survey skiff through the Ember Veil nebula, chart the sector, scan planets and survive solar flares"></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="app"></div>
+<script type="module">
+  import { boot } from './src/main.js';
+  boot();
+</script>
+</body>
+</html>
